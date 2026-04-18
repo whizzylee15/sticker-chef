@@ -188,11 +188,15 @@ export default function App() {
 
   // Auto-Save: Save on change (using functional initialization above for loading)
   useEffect(() => {
-    localStorage.setItem('stickerPackMetadata', JSON.stringify(metadata));
+    const timer = setTimeout(() => {
+      localStorage.setItem('stickerPackMetadata', JSON.stringify(metadata));
+      
+      // We strip binary 'file' objects before saving to localStorage to keep it under 5MB limit
+      const persistentStickers = stickers.map(({ file, ...rest }: any) => rest);
+      localStorage.setItem('stickerPackItems', JSON.stringify(persistentStickers));
+    }, 150);
     
-    // We strip binary 'file' objects before saving to localStorage to keep it under 5MB limit
-    const persistentStickers = stickers.map(({ file, ...rest }: any) => rest);
-    localStorage.setItem('stickerPackItems', JSON.stringify(persistentStickers));
+    return () => clearTimeout(timer);
   }, [metadata, stickers]);
 
   const handleShare = async () => {
@@ -487,28 +491,54 @@ export default function App() {
   };
 
   return (
-    <div className="w-full h-full md:w-[95vw] md:h-[90vh] md:max-w-7xl glass-panel md:rounded-[24px] flex flex-col shadow-2xl animate-in fade-in zoom-in duration-500 overflow-hidden">
+    <div className="w-full min-h-screen md:min-h-0 md:w-[95vw] md:h-[90vh] md:max-w-7xl glass-panel md:rounded-[24px] flex flex-col shadow-2xl animate-in fade-in zoom-in duration-200 overflow-x-hidden md:overflow-hidden">
       {/* Header */}
-      <header className="p-6 md:px-8 border-b border-white/10 flex items-center justify-between">
-        <div className="logo-gradient font-extrabold text-xl tracking-tighter">STICKERCHEF</div>
+      <header className="p-4 md:p-6 md:px-8 border-b border-white/10 flex flex-col md:flex-row items-center justify-between gap-4 md:gap-0 shrink-0">
+        <div className="logo-gradient font-extrabold text-xl tracking-tighter w-full md:w-auto flex justify-between items-center md:block">
+          STICKERCHEF
+          <div className="flex md:hidden gap-3 items-center">
+            <button 
+              onClick={handleShare}
+              className="text-white/40 hover:text-white transition-colors"
+              title="Share App Link"
+            >
+              <LinkIcon size={18} />
+            </button>
+            <input 
+              type="file" 
+              multiple 
+              accept="image/webp,image/png,image/jpeg,video/webm,.tgs"
+              ref={fileInputRef}
+              onChange={handleFileUpload}
+              className="hidden" 
+            />
+            <button 
+              onClick={() => fileInputRef.current?.click()}
+              className="text-white/60 hover:text-white transition-colors"
+              title="Upload Local Files"
+            >
+              <Upload size={20} />
+            </button>
+          </div>
+        </div>
         
-        <div className="flex gap-3 w-[500px]">
+        <div className="flex gap-2 w-full md:w-[400px] lg:w-[500px]">
           <input 
             type="text" 
             value={telegramLink}
             onChange={e => setTelegramLink(e.target.value)}
             placeholder="t.me/addstickers/PackName"
-            className="flex-grow bg-white/10 border border-white/20 rounded-xl px-4 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
+            className="flex-grow w-full min-w-0 bg-white/10 border border-white/20 rounded-xl px-4 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
           />
           <button 
             onClick={fetchTelegramPack}
             disabled={loading || !telegramLink}
-            className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2 rounded-xl font-bold text-sm transition-colors disabled:opacity-50"
+            className="bg-blue-600 hover:bg-blue-500 text-white px-4 md:px-5 py-2 rounded-xl font-bold text-sm transition-colors disabled:opacity-50 shrink-0"
           >
-            {loading ? '...' : 'Import Pack'}
+            {loading ? '...' : 'Import'}
           </button>
         </div>
-        <div className="w-[100px] flex justify-end gap-3 items-center">
+        <div className="w-[100px] hidden md:flex justify-end gap-3 items-center shrink-0">
           <button 
             onClick={handleShare}
             className="text-white/40 hover:text-white transition-colors"
@@ -535,9 +565,9 @@ export default function App() {
       </header>
 
       {/* Main Layout */}
-      <div className="flex flex-grow overflow-hidden">
+      <div className="flex flex-col md:flex-row flex-grow overflow-x-hidden md:overflow-hidden overflow-y-auto md:overflow-y-visible">
         {/* Sidebar */}
-        <aside className="w-[280px] border-r border-white/10 p-8 flex flex-col gap-6 overflow-y-auto relative">
+        <aside className="w-full md:w-[280px] shrink-0 border-b md:border-b-0 md:border-r border-white/10 p-4 md:p-8 flex flex-col gap-6 md:overflow-y-auto relative">
           <div className="relative">
             <motion.div 
               onMouseEnter={() => setIsHoveringPreview(true)}
@@ -665,13 +695,13 @@ export default function App() {
         </aside>
 
         {/* Content Area */}
-        <main className="flex-grow p-8 overflow-y-auto">
+        <main className="flex-grow p-4 md:p-8 md:overflow-y-auto">
           <div className="flex justify-between items-center mb-6">
             <div>
               <h2 className="text-xl font-bold">Pack Contents</h2>
               <p className="text-xs text-white/50">Drag a sticker to reorder it</p>
             </div>
-            <div className={`px-3 py-1 rounded-full text-xs border ${
+            <div className={`hidden sm:block px-3 py-1 rounded-full text-xs border ${
               stickers.length > 0 ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : 'bg-white/10 text-white/40 border-white/10'
             }`}>
               {stickers.length > 0 ? 'Conversion Ready' : 'Empty Pack'}
@@ -683,7 +713,7 @@ export default function App() {
             collisionDetection={closestCenter}
             onDragEnd={handleDragEnd}
           >
-            <div className="grid grid-cols-6 gap-4">
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 md:gap-4">
               <SortableContext 
                 items={stickers.map(s => s.id)}
                 strategy={rectSortingStrategy}
